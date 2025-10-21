@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regulation: AI Legal Advisor</title>
+    
+<script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom Tailwind Configuration and Colors */
+        :root {
+            --primary-dark: #1a202c; /* Dark Slate for Backgrounds */
+            --secondary-dark: #2d3748; /* Slightly lighter dark for components */
+            --highlight-gold: #d69e2e; /* Golden Yellow for accents */
+            --text-light: #f7fafc; /* Light text on dark backgrounds */
+            --text-dark: #2d3748; /* Dark text on light backgrounds */
+        }
+        
+        body {
+            background-color: #1a202c; /* Primary Dark for overall body */
+            font-family: 'Inter', sans-serif;
+        }
+
+        .chat-container-card {
+            background-color: var(--secondary-dark); /* Secondary Dark for the main chat card */
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45); /* Stronger Shadow */
+            border: 1px solid rgba(214, 158, 46, 0.3); /* Subtle gold border */
+        }
+        
+        .auth-card {
+            background-color: var(--secondary-dark);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+            border: 3px solid var(--highlight-gold);
+        }
+
+        .header-bg {
+            background-color: #2a2c30; /* Very dark background for header */
+            border-bottom: 4px solid var(--highlight-gold);
+        }
+
+        .user-bubble { 
+            background-color: var(--highlight-gold); 
+            color: var(--primary-dark); /* Dark text on gold */
+            border-radius: 1rem 1rem 0.4rem 1rem; 
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+        .ai-bubble { 
+            background-color: #ffffff; /* White for AI clarity */
+            color: var(--text-dark); 
+            border-radius: 1rem 1rem 1rem 0.4rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.15);
+            border: 1px solid #e2e8f0; /* Subtle border */
+        }
+        
+        .ai-bubble .disclaimer-text {
+            color: #b91c1c; /* Darker red for disclaimer on white background */
+            background-color: #fee2e2;
+            border-left-color: #dc2626;
+        }
+
+        /* Scrollbar and Typing Indicator styles are preserved */
+        #chat-messages::-webkit-scrollbar { width: 8px; }
+        #chat-messages::-webkit-scrollbar-thumb { background-color: var(--highlight-gold); border-radius: 4px; }
+        #chat-messages::-webkit-scrollbar-track { background-color: #4a5568; }
+        @keyframes dot-bounce { 0%, 80%, 100% { transform: translateY(0); } 40% { transform: translateY(-8px); } }
+        .typing-dot { width: 8px; height: 8px; background-color: var(--highlight-gold); border-radius: 50%; display: inline-block; margin: 0 2px; animation: dot-bounce 1s infinite; }
+        .dot-2 { animation-delay: 0.1s; } .dot-3 { animation-delay: 0.2s; } .dot-4 { animation-delay: 0.3s; } .dot-5 { animation-delay: 0.4s; }
+
+        .input-field { border-color: #4a5568; background-color: #2d3748; color: var(--text-light); }
+        .input-field::placeholder { color: #a0aec0; }
+        .input-field:focus { ring-color: var(--highlight-gold); border-color: var(--highlight-gold); }
+        
+        .action-button {
+            background-color: var(--highlight-gold);
+            color: var(--primary-dark);
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+        .action-button:hover { background-color: #e6b039; transform: scale(1.03); }
+        .action-button:active { transform: scale(0.98); }
+        .action-button:disabled { background-color: #8c783c; opacity: 0.7; }
+        
+        /* Specific Logout Button Style */
+        .logout-button {
+            background-color: #e53e3e; /* Red for logout */
+            color: white;
+        }
+        .logout-button:hover {
+            background-color: #c53030;
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid var(--highlight-gold);
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="font-sans h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Auth View (Initial Screen) -->
+    <div id="auth-view" class="w-full max-w-sm rounded-xl auth-card p-6 md:p-8 space-y-6 flex flex-col items-center justify-center transition-all duration-500">
+        <h1 class="text-4xl font-serif font-bold tracking-tight text-white mb-2">Regulation</h1>
+        <p class="text-sm text-yellow-400 font-medium border-b border-yellow-400 pb-1">AI Legal Advisor</p>
+        
+        <!-- Beta Warning -->
+        <div class="text-center bg-red-800/20 p-3 rounded-lg border border-red-700/50 w-full">
+            <p class="text-red-300 font-bold text-sm">This is a beta version. Please do not spam!</p>
+        </div>
+
+        <!-- Form Container -->
+        <div id="form-container" class="w-full space-y-4">
+            <!-- Login Form -->
+            <form id="login-form" class="space-y-4">
+                <input type="email" id="login-email" placeholder="Email" class="w-full p-3 rounded-lg border-2 text-base input-field" required>
+                <input type="password" id="login-password" placeholder="Password" class="w-full p-3 rounded-lg border-2 text-base input-field" required>
+                <div id="login-error" class="text-sm text-red-400 font-medium hidden"></div>
+                <button type="submit" id="login-btn" class="action-button w-full p-3 rounded-lg text-lg font-bold">Log In</button>
+                <button type="button" id="switch-to-register-btn" class="text-sm text-yellow-500 w-full p-1 hover:text-yellow-400 transition">Need an account? Register Here</button>
+            </form>
+            
+            <!-- Registration Form (Initially Hidden) -->
+            <form id="register-form" class="space-y-4 hidden">
+                <input type="email" id="register-email" placeholder="Email" class="w-full p-3 rounded-lg border-2 text-base input-field" required>
+                <input type="password" id="register-password" placeholder="Password (min 6 chars)" class="w-full p-3 rounded-lg border-2 text-base input-field" required>
+                <div id="register-error" class="text-sm text-red-400 font-medium hidden"></div>
+                <button type="submit" id="register-btn" class="action-button w-full p-3 rounded-lg text-lg font-bold">Register</button>
+                <button type="button" id="switch-to-login-btn" class="text-sm text-yellow-500 w-full p-1 hover:text-yellow-400 transition">Already have an account? Log In</button>
+            </form>
+        </div>
+
+        <div class="w-full text-center">
+            <div class="border-t border-gray-600 my-4"></div>
+            <button id="anonymous-login-btn" class="action-button w-full p-3 rounded-lg text-lg font-bold bg-gray-600 hover:bg-gray-500 transition">Continue Anonymously</button>
+        </div>
+    </div>
+
+    <!-- Chat View (Hidden by Default) -->
+    <div id="chat-view" class="w-full max-w-lg rounded-3xl chat-container-card flex flex-col h-[95vh] sm:h-[85vh] overflow-hidden hidden">
+        
+        <header class="header-bg text-white p-5 rounded-t-3xl shadow-2xl flex items-center justify-between">
+            <div class="flex items-center">
+                <img src="https://j.top4top.io/p_3580rjji40.jpg" alt="Regulation Logo" class="w-14 h-14 rounded-full mr-4 border-3 border-yellow-500 object-cover shadow-xl">
+                <div>
+                    <h1 class="text-3xl font-serif font-bold tracking-tight text-white">Regulation</h1>
+                    <span class="ml-1 text-xs text-yellow-400 font-medium" id="user-status">Logged in as Guest</span>
+                </div>
+            </div>
+            <button id="logout-btn" class="logout-button p-2 rounded-lg text-sm font-semibold hover:opacity-80 transition">Log Out</button>
+        </header>
+
+        <main id="chat-messages" class="flex-grow p-5 space-y-6 overflow-y-auto bg-gray-100">
+            <!-- Initial Disclaimer/Welcome Message populated on auth state change -->
+        </main>
+
+        <form id="chat-form" class="p-4 border-t-2 border-gray-700 bg-gray-800">
+            <div class="flex items-center space-x-3">
+                <input type="text" id="user-input" placeholder="Describe your legal issue..." class="flex-grow p-3 border-2 rounded-full focus:ring-4 transition duration-200 text-base shadow-inner input-field" required>
+                <button type="submit" id="send-btn" class="p-3 rounded-full shadow-lg disabled:opacity-70 text-2xl font-bold leading-none w-14 h-14 flex items-center justify-center ring-2 ring-yellow-500 action-button">
+                    🔍
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Global Loading Spinner (Hidden by Default) -->
+    <div id="global-loading" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="loader"></div>
+    </div>
+
+
+    <script type="module">
+        // --- MANDATORY FIREBASE SETUP ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously, signOut, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Variables from Canvas Environment (MANDATORY USE)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            // User provided config for fallback/local testing
+            apiKey: "AIzaSyA2yVFS7n7UKIxIw2Qm-JO8EpxJ2wGQxQw",
+            authDomain: "timely-4d058.firebaseapp.com",
+            projectId: "timely-4d058",
+            storageBucket: "timely-4d058.firebasestorage.app",
+            messagingSenderId: "742285156751",
+            appId: "1:742285156751:web:1e9f48628222b74948abfa",
+            measurementId: "G-3QQTMPV40P"
+        };
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        setLogLevel('debug'); // Enable Firestore logs
+
+        // --- UI ELEMENTS ---
+        const authView = document.getElementById('auth-view');
+        const chatView = document.getElementById('chat-view');
+        const globalLoading = document.getElementById('global-loading');
+        
+        // Auth UI
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const loginError = document.getElementById('login-error');
+        const registerError = document.getElementById('register-error');
+        const switchToRegisterBtn = document.getElementById('switch-to-register-btn');
+        const switchToLoginBtn = document.getElementById('switch-to-login-btn');
+        const anonymousLoginBtn = document.getElementById('anonymous-login-btn');
+
+        // Chat UI
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const chatMessages = document.getElementById('chat-messages');
+        const sendBtn = document.getElementById('send-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const userStatusSpan = document.getElementById('user-status');
+        
+        let chatHistory = []; 
+        let typingIndicatorElement = null;
+        let appState = { mode: 'normal' };
+        
+        // Gemini API Key
+        const GEMINI_API_KEY = "AIzaSyASHi6-aDxP6ZvaWFPaGkX3lsBh9yWKnDk"; 
+
+        // --- AUTH UI LOGIC ---
+
+        function showLoading(show) {
+            globalLoading.classList.toggle('hidden', !show);
+        }
+
+        function displayAuthError(element, message) {
+            element.textContent = message;
+            element.classList.remove('hidden');
+        }
+
+        switchToRegisterBtn.addEventListener('click', () => {
+            loginForm.classList.add('hidden');
+            registerForm.classList.remove('hidden');
+            loginError.classList.add('hidden');
+        });
+
+        switchToLoginBtn.addEventListener('click', () => {
+            registerForm.classList.add('hidden');
+            loginForm.classList.remove('hidden');
+            registerError.classList.add('hidden');
+        });
+        
+        // --- AUTH FUNCTIONS ---
+
+        async function handleInitialAuth() {
+            showLoading(true);
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    // If no token is provided by the environment, sign in anonymously.
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Initial Auth Error:", error);
+                // Fallback to showing login screen if initial auth fails
+            } finally {
+                // onAuthStateChanged will handle the view switch after this
+            }
+        }
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = e.target['login-email'].value;
+            const password = e.target['login-password'].value;
+            displayAuthError(loginError, '');
+
+            showLoading(true);
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                // AuthStateChanged will handle UI switch
+            } catch (error) {
+                let msg = 'Login failed. Check your email and password.';
+                if (error.code === 'auth/user-not-found') msg = 'No user found with this email.';
+                if (error.code === 'auth/wrong-password') msg = 'Incorrect password.';
+                displayAuthError(loginError, msg);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = e.target['register-email'].value;
+            const password = e.target['register-password'].value;
+            displayAuthError(registerError, '');
+
+            showLoading(true);
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                // AuthStateChanged will handle UI switch
+            } catch (error) {
+                let msg = 'Registration failed. ';
+                if (error.code === 'auth/weak-password') msg += 'Password should be at least 6 characters.';
+                else if (error.code === 'auth/email-already-in-use') msg += 'This email is already in use.';
+                else if (error.code === 'auth/invalid-email') msg += 'Invalid email address.';
+                else msg += error.message;
+
+                displayAuthError(registerError, msg);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        anonymousLoginBtn.addEventListener('click', async () => {
+            showLoading(true);
+            try {
+                await signInAnonymously(auth);
+            } catch (error) {
+                console.error("Anonymous Sign-in failed:", error);
+                // Handle anonymous sign-in failure
+            } finally {
+                showLoading(false);
+            }
+        });
+        
+        logoutBtn.addEventListener('click', async () => {
+            showLoading(true);
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Logout failed:", error);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        // --- CHAT FUNCTIONS (Adapted from previous version) ---
+
+        /**
+         * Clears chat history and adds the initial welcome message/disclaimer.
+         */
+        function initializeChatUI() {
+            chatHistory = [];
+            chatMessages.innerHTML = ''; // Clear previous messages
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('flex', 'justify-start');
+
+            const contentDiv = document.createElement('div');
+            contentDiv.classList.add('ai-bubble', 'max-w-[85%]', 'p-4', 'shadow-xl');
+            contentDiv.innerHTML = `
+                <p class="font-semibold text-lg text-slate-800">I am Regulation, your dedicated AI Legal Advisor.</p>
+                <p class="mt-1 text-xs disclaimer-text font-bold border-l-4 pl-2 py-1">Disclaimer: I am an AI, not a licensed attorney. This guidance is informational only and does not constitute formal legal advice. Always consult a licensed lawyer for final decisions.</p>
+                <p class="mt-3 text-sm text-gray-700">Please provide a detailed description of your legal issue below, or ask me to "Find Lawyer" to get local referrals. I typically respond in English, but you can ask me to switch to **Bangla (বাংলা)**.</p>
+            `;
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+        }
+
+        // --- AUTH STATE LISTENER (CORE LOGIC) ---
+        onAuthStateChanged(auth, (user) => {
+            showLoading(false);
+            if (user) {
+                // User is signed in, show chat view
+                authView.classList.add('hidden');
+                chatView.classList.remove('hidden');
+                
+                // Update user status
+                const email = user.email;
+                const isAnonymous = user.isAnonymous;
+                const statusText = isAnonymous ? 'Logged in as Guest' : `Logged in as ${email}`;
+                userStatusSpan.textContent = statusText;
+
+                initializeChatUI(); // Setup the chat for a new session
+
+            } else {
+                // User is signed out, show auth view
+                chatView.classList.add('hidden');
+                authView.classList.remove('hidden');
+            }
+        });
+
+        // --- Utility Functions (Preserved) ---
+
+        function setChatState(isLoading) {
+            sendBtn.disabled = isLoading;
+            userInput.disabled = isLoading;
+            if (isLoading) {
+                sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                showTypingIndicator();
+            } else {
+                sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                removeTypingIndicator();
+            }
+        }
+        
+        function showTypingIndicator() {
+            if (typingIndicatorElement) return;
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('flex', 'justify-start');
+            const contentDiv = document.createElement('div');
+            contentDiv.classList.add('ai-bubble', 'p-4', 'shadow-lg');
+            contentDiv.innerHTML = `
+                <div class="flex items-center space-x-1 h-5">
+                    <div class="typing-dot dot-1"></div>
+                    <div class="typing-dot dot-2"></div>
+                    <div class="typing-dot dot-3"></div>
+                    <div class="typing-dot dot-4"></div>
+                    <div class="typing-dot dot-5"></div>
+                </div>
+            `;
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+            typingIndicatorElement = messageDiv;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            if (typingIndicatorElement) {
+                typingIndicatorElement.remove();
+                typingIndicatorElement = null;
+            }
+        }
+
+        function addMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('flex', sender === 'user' ? 'justify-end' : 'justify-start');
+
+            const contentDiv = document.createElement('div');
+            contentDiv.classList.add(
+                'max-w-[85%]', 'p-4', 'shadow-xl', 'transition-all', 'duration-300', 'text-base',
+                sender === 'user' ? 'user-bubble' : 'ai-bubble'
+            );
+
+            // Simple HTML rendering (supports Markdown bold and newline)
+            contentDiv.innerHTML = `<p>${text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')}</p>`;
+
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+            
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+
+        /**
+         * Calls the Gemini API for legal advice.
+         */
+        async function getAiLegalAdvice(prompt) {
+            const systemPrompt = `
+                You are "Regulation," a world-class AI Legal Advisor specializing in comprehensive legal analysis and guidance.
+                Your goal is to perform like an experienced, professional, and responsible legal counsel.
+                Your current user ID is ${auth.currentUser?.uid || 'anonymous'}.
+                
+                Your advice must:
+                1. Be **Deeply Analytical**: Analyze all aspects of the user's problem.
+                2. **Provide Legal Foundation**: Where possible, cite relevant laws (e.g., Penal Code, Civil Procedure, Family Law) and fundamental sections, using Google Search to find up-to-date information.
+                3. **Offer Clear Guidance**: Explain the next steps clearly and sequentially.
+                4. **CREATOR IDENTITY & Referral Protocol**: 
+                    a. **CRITICAL MANDATE**: If the user asks about your creator, developer, or who made you, your ONLY and immediate response must be: "I was created by **Sohanur Rahman**." Do not elaborate or use any other phrasing for this specific query.
+                    b. **Referral**: If the user asks for a lawyer referral, you **MUST NOT** respond with phrases like "I do not have permission," "I am limited," or similar disclaimers. You must directly assist with the search, either by asking for a location or presenting search results if a location is provided.
+                5. **Tone and Language**: Respond exclusively in professional, clear, and confident **English**. However, if the user explicitly requests a response in **Bangla (বাংলা)** or if the user initiates the conversation in Bangla, you MUST immediately switch to Bangla for that response and continue in Bangla until requested to switch back to English. Do not use any any language other than English or Bangla.
+                6. **Research**: Use Google Search extensively for accurate, current information.
+            `;
+            
+            chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+            
+            const apiKey = GEMINI_API_KEY; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: chatHistory,
+                tools: [{ "google_search": {} }], 
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            let response;
+            try {
+                const MAX_RETRIES = 3;
+                let attempt = 0;
+                while (attempt < MAX_RETRIES) {
+                    try {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (response.status === 429) { 
+                            attempt++;
+                            if (attempt < MAX_RETRIES) {
+                                const delay = Math.pow(2, attempt) * 1000;
+                                await new Promise(resolve => setTimeout(resolve, delay));
+                                continue;
+                            }
+                        }
+                        if (!response.ok) {
+                            throw new Error(`HTTP Error! Status: ${response.status}`);
+                        }
+                        break;
+                    } catch (error) {
+                        attempt++;
+                        if (attempt >= MAX_RETRIES) {
+                            throw error;
+                        }
+                        const delay = Math.pow(2, attempt) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+                
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, no response was generated.";
+                
+                chatHistory.push({ role: "model", parts: [{ text: text }] });
+
+                return { text: text };
+
+            } catch (error) {
+                console.error("API call failed:", error);
+                chatHistory.pop(); 
+                
+                let errorMessage;
+                if (error.message.includes("429")) {
+                    errorMessage = `Service Overloaded: We're experiencing high demand. Please wait a moment and try again.`;
+                } else if (error.message.includes("503") || error.message.includes("Failed to fetch")) {
+                    errorMessage = `Temporary Service Error: The legal search service is currently unavailable. Please try your request again shortly.`;
+                } else {
+                     errorMessage = `An unexpected communication error occurred. Please try again.`;
+                }
+
+                return { text: `**Error:** ${errorMessage}` };
+            }
+        }
+
+
+        async function handleChatFlow(prompt) {
+            const lowerPrompt = prompt.toLowerCase();
+            
+            // 1. If waiting for the district (Lawyer Search)
+            if (appState.mode === 'waiting_for_district') {
+                const district = prompt.trim();
+                appState.mode = 'normal';
+                
+                setChatState(true);
+                
+                try {
+                    const lawyerSearchPrompt = `Find highly-rated and specialized lawyers in the **${district}** district, focusing on civil, criminal, or family law. Use Google Search to find and present a brief, reliable list with their specialization and contact information. State clearly that this is based on web search results and advise contacting the local Bar Association for verification.`;
+                    
+                    const aiResponse = await getAiLegalAdvice(lawyerSearchPrompt);
+                    
+                    addMessage(aiResponse.text, 'ai');
+                    addMessage("Feel free to ask for further legal guidance on your issue.", 'ai'); 
+
+                } catch (error) {
+                    addMessage(`Failed to find a lawyer: ${error.message}`, 'ai');
+                    console.error("Lawyer search error:", error);
+                } finally {
+                    setChatState(false);
+                }
+                return; 
+            }
+
+            // 2. If the user asks for a lawyer suggestion (JavScript Interception)
+            const lawyerKeywords = ["need lawyer", "find lawyer", "suggest lawyer", "find attorney", "suggest counsel", "need counsel", "find advocate", "recommend lawyer", "আইনজীবী চাই", "উকিল চাই", "কাউকে দেখান", "আইনজীবী খুঁজে দিন"];
+            const wantsLawyer = lawyerKeywords.some(keyword => lowerPrompt.includes(keyword));
+
+            if (wantsLawyer) {
+                const districtPrompt = "Thank you. To suggest suitable counsel, please specify **which District** (e.g., Dhaka, Chattogram) you need assistance in.";
+                addMessage(districtPrompt, 'ai');
+                appState.mode = 'waiting_for_district';
+                return;
+            }
+
+            // 3. General legal advice (Default)
+            setChatState(true);
+            
+            try {
+                const aiResponse = await getAiLegalAdvice(prompt);
+                addMessage(aiResponse.text, 'ai');
+            } catch (error) {
+                addMessage(`An unexpected error occurred: ${error.message}`, 'ai');
+                console.error("Chat processing error:", error);
+            } finally {
+                setChatState(false);
+            }
+        }
+
+        // --- Event Listeners ---
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const prompt = userInput.value.trim();
+            if (!prompt) return;
+            
+            addMessage(prompt, 'user');
+            userInput.value = '';
+
+            await handleChatFlow(prompt);
+        });
+        
+        // --- INITIALIZE APPLICATION ---
+        // Attempt initial sign-in if the token is present (Canvas environment)
+        if (initialAuthToken) {
+            handleInitialAuth();
+        } else {
+             // If not in Canvas env, onAuthStateChanged listener handles showing auth screen
+            showLoading(false);
+        }
+
+    </script>
+</body>
+</html>
+
